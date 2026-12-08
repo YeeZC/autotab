@@ -1,10 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect x="10" y="10" width="76" height="76" rx="15" fill="#9CAD97"/>
-  <rect x="23" y="23" width="76" height="76" rx="15" fill="#DDE5D5" stroke="#F8FAF3" stroke-width="3"/>
-  <rect x="36" y="36" width="82" height="82" rx="17" fill="#355740"/>
-  <path d="M52 69h50" stroke="#91AA8D" stroke-width="4" stroke-linecap="round"/>
-  <path d="M52 67V55a3 3 0 0 1 3-3h17a5 5 0 0 1 4 2l7 9h16a3 3 0 0 1 3 3v1" fill="#F4F6EC"/>
-  <rect x="52" y="81" width="12" height="21" rx="3" fill="#F4F6EC"/>
-  <rect x="71" y="81" width="12" height="21" rx="3" fill="#F4F6EC"/>
-  <rect x="90" y="81" width="12" height="21" rx="3" fill="#B8C9A9"/>
+  <defs>
+    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3A6349"/>
+      <stop offset="100%" stop-color="#1E3828"/>
+    </linearGradient>
+    <linearGradient id="backTab" x1="64" y1="24" x2="64" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A6C19D"/>
+      <stop offset="100%" stop-color="#7D9C77"/>
+    </linearGradient>
+    <linearGradient id="card" x1="64" y1="30" x2="64" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCFDF9"/>
+      <stop offset="100%" stop-color="#EBF0E5"/>
+    </linearGradient>
+  </defs>
+  <!-- Squircle app container -->
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="7" y="7" width="114" height="114" rx="27" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!-- Back grouped tab strip -->
+  <rect x="34" y="25" width="70" height="32" rx="11" fill="url(#backTab)"/>
+
+  <!-- Front browser tab card with smooth tab ear -->
+  <path d="M24 44C24 37.3726 29.3726 32 36 32H55.5C59.4 32 63 33.9 65.2 37.1L69.5 43.2C70.6 44.8 72.4 45.8 74.4 45.8H92C98.6274 45.8 104 51.1726 104 57.8V88C104 94.6274 98.6274 100 92 100H36C29.3726 100 24 94.6274 24 88V44Z" fill="url(#card)"/>
+
+  <!-- Subtle top tab indicator pill inside ear -->
+  <rect x="36" y="42" width="18" height="4.5" rx="2.25" fill="#7D9C77" fill-opacity="0.65"/>
+
+  <!-- Organized group bars (left) -->
+  <rect x="36" y="60" width="28" height="8" rx="4" fill="#2D523B"/>
+  <rect x="36" y="74" width="20" height="8" rx="4" fill="#7D9C77"/>
+
+  <!-- Crisp 4-point AI sparkle (right) -->
+  <path d="M81 56C81.8 64.2 84.8 67.2 93 68C84.8 68.8 81.8 71.8 81 80C80.2 71.8 77.2 68.8 69 68C77.2 67.2 80.2 64.2 81 56Z" fill="#2D523B"/>
+  <circle cx="91.5" cy="57.5" r="3" fill="#7D9C77"/>
 </svg>

@@ -1,5 +1,5 @@
 import { t, language } from './i18n.js';
-import { normalizeSettings, validateSettings, eligible, domainGroups, chunks, concurrentMap, makeTask, parseTask, mergeTasks, mergePlan, requestApi } from './core.js';
+import { normalizeSettings, validateSettings, eligible, rootDomain, domainGroups, findMatchingGroup, sampleTitles, chunks, concurrentMap, makeTask, makeRegroupTask, mergeTasks, mergePlan, requestApi } from './core.js';
 const alarmName = 'autotab-group';
 let running = false;
 // Service worker module evaluation must stay synchronous in Chrome.
@@ -37,17 +37,41 @@ export async function groupTabs(windowId) {
       const candidates = (await chrome.tabs.query({ windowId: window.id })).filter(eligible);
       eligibleCount += candidates.length;
       const groups = [];
+      const regroupTargets = new Map();
       for (const group of domainGroups(candidates)) {
         const live = await chrome.tabs.query({ windowId: window.id });
         group.tabs = group.tabs.filter(original => live.some(tab => tab.id === original.id && eligible(tab) && tab.url === original.url));
         if (!group.tabs.length) continue;
+        const matchedGroupId = findMatchingGroup(live, group.domain);
+        if (matchedGroupId !== null) {
+          await chrome.tabs.group({ groupId: matchedGroupId, tabIds: group.tabs.map(tab => tab.id) });
+          tabCount += group.tabs.length;
+          if (!regroupTargets.has(matchedGroupId)) {
+            let title = group.domain;
+            try {
+              const info = await chrome.tabGroups?.get?.(matchedGroupId);
+              if (info?.title) title = info.title;
+            } catch {}
+            regroupTargets.set(matchedGroupId, { chromeId: matchedGroupId, domain: group.domain, title, tabs: [] });
+            groupCount++;
+          }
+          continue;
+        }
         group.chromeId = await chrome.tabs.group({ tabIds: group.tabs.map(tab => tab.id), createProperties: { windowId: window.id } });
         await chrome.tabGroups.update(group.chromeId, { title: group.domain, color: group.color });
         groups.push(group);
         groupCount++;
         tabCount += group.tabs.length;
       }
-      if (groups.length) plans.push({ windowId: window.id, groups });
+      const regroups = [];
+      if (regroupTargets.size) {
+        const live = await chrome.tabs.query({ windowId: window.id });
+        for (const target of regroupTargets.values()) {
+          target.tabs = live.filter(tab => !tab.pinned && !tab.incognito && tab.groupId === target.chromeId && /^https?:\/\//.test(tab.url || ''));
+          if (target.tabs.length) regroups.push(target);
+        }
+      }
+      if (groups.length || regroups.length) plans.push({ windowId: window.id, groups, regroups, regrouped: [] });
     }
     if (plans.length) {
       const { settings: saved } = await chrome.storage.local.get('settings');
@@ -58,7 +82,8 @@ export async function groupTabs(windowId) {
       }
       async function request(task) {
         requestCount++;
-        await progress(t('requestProgress', { stage: t(task.stage === 'name' ? 'naming' : 'analyzing'), count: requestCount }));
+        const stageKey = task.stage === 'name' ? 'naming' : task.stage === 'regroup' ? 'regrouping' : 'analyzing';
+        await progress(t('requestProgress', { stage: t(stageKey), count: requestCount }));
         return requestApi(settings, task);
       }
       async function liveIds(group, id) {
@@ -76,12 +101,67 @@ export async function groupTabs(windowId) {
           Object.assign(group, { title: name.title, summary: name.summary, color: name.color });
         }
       });
-      const comparisons = plans.flatMap(plan => mergeTasks(plan.groups, settings.instructions).map(task => ({ plan, task })));
+      // AI regrouping for existing groups that received newly added same-domain tabs.
+      const regroupJobs = plans.flatMap(plan => plan.regroups.map(target => ({ plan, target })));
+      await concurrentMap(regroupJobs, 3, async ({ plan, target }) => {
+        const splits = await request(makeRegroupTask(target, settings.instructions));
+        const live = await chrome.tabs.query({ windowId: plan.windowId });
+        const resolved = splits.map(split => {
+          const liveTabs = split.tabIds
+            .map(id => target.tabs.find(original => original.id === id))
+            .filter(original => original && live.some(tab => tab.id === original.id && !tab.pinned && !tab.incognito && tab.groupId === target.chromeId && tab.url === original.url));
+          return { ...split, liveTabs };
+        }).filter(split => split.liveTabs.length);
+        if (!resolved.length) return;
+        // Keep the largest subgroup in the original Chrome group and split remaining subgroups into new groups.
+        let primaryIndex = 0;
+        for (let i = 1; i < resolved.length; i++) {
+          if (resolved[i].liveTabs.length > resolved[primaryIndex].liveTabs.length) primaryIndex = i;
+        }
+        const primary = resolved[primaryIndex];
+        await chrome.tabGroups.update(target.chromeId, { title: primary.title, color: primary.color });
+        plan.regrouped.push({
+          id: `r${plan.regrouped.length}`,
+          chromeId: target.chromeId,
+          regroupSource: target.chromeId,
+          domain: rootDomain(primary.liveTabs[0].url),
+          tabs: primary.liveTabs,
+          title: primary.title,
+          summary: primary.summary,
+          color: primary.color,
+          samples: sampleTitles(primary.liveTabs),
+        });
+        for (let i = 0; i < resolved.length; i++) {
+          if (i === primaryIndex) continue;
+          const split = resolved[i];
+          const newChromeId = await chrome.tabs.group({ tabIds: split.liveTabs.map(tab => tab.id), createProperties: { windowId: plan.windowId } });
+          await chrome.tabGroups.update(newChromeId, { title: split.title, color: split.color });
+          groupCount++;
+          plan.regrouped.push({
+            id: `r${plan.regrouped.length}`,
+            chromeId: newChromeId,
+            regroupSource: target.chromeId,
+            domain: rootDomain(split.liveTabs[0].url),
+            tabs: split.liveTabs,
+            title: split.title,
+            summary: split.summary,
+            color: split.color,
+            samples: sampleTitles(split.liveTabs),
+          });
+        }
+      });
+      for (const plan of plans) plan.allGroups = [...plan.groups, ...plan.regrouped];
+      // Skip merge analysis when all groups came from a single AI-regrouped existing group.
+      const comparisons = plans.flatMap(plan => {
+        const distinctSources = new Set(plan.allGroups.map(group => group.regroupSource ?? group.id));
+        if (distinctSources.size < 2) return [];
+        return mergeTasks(plan.allGroups, settings.instructions).map(task => ({ plan, task }));
+      });
       const results = await concurrentMap(comparisons, 3, async ({ task }) => request(task));
-      // Only validated relation results may move whole domain groups; never individual model-selected tabs.
+      // Only validated relation results may move whole groups; never individual unvalidated tabs.
       for (const plan of plans) {
         const suggestions = results.flatMap((result, index) => comparisons[index].plan === plan ? result : []);
-        for (const component of mergePlan(plan.groups, suggestions)) {
+        for (const component of mergePlan(plan.allGroups, suggestions)) {
           if (component.members.length < 2) continue;
           const members = [];
           for (const group of component.members) {

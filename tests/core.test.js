@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaults, endpoint, validateSettings, eligible, rootDomain, domainGroups, makeTask, parseTask, requestApi, concurrentMap, mergeTasks, mergePlan } from '../extension/core.js';
+import { defaults, endpoint, validateSettings, eligible, rootDomain, domainGroups, findMatchingGroup, makeTask, makeRegroupTask, taskPrompt, parseTask, thinkingParams, requestApi, concurrentMap, mergeTasks, mergePlan } from '../extension/core.js';
 const tabs = Array.from({ length: 300 }, (_, id) => ({ id, title: `标题${id}`, url: `https://sub.example.com/${id}?secret=1`, groupId: -1 }));
 const groups = domainGroups(tabs);
 const task = makeTask('name', groups);
@@ -80,4 +80,45 @@ test('bounded merge comparisons cover every pair across batches', () => {
   const plan = mergePlan(many, suggestions);
   assert.equal(plan.find(component => component.members.length === 3).members.length, 3);
   assert.equal(plan.length, 18);
+});
+test('requestApi disables model thinking per provider and retries cleanly on HTTP 400', async () => {
+  assert.deepEqual(thinkingParams({ ...defaults, provider: 'anthropic', model: 'claude-sonnet' }), { thinking: { type: 'disabled' } });
+  assert.deepEqual(thinkingParams({ ...defaults, provider: 'openai', model: 'gpt-5' }), { reasoning_effort: 'none' });
+  assert.deepEqual(thinkingParams({ ...defaults, provider: 'openai', model: 'qwen3-max' }), { enable_thinking: false });
+  assert.deepEqual(thinkingParams({ ...defaults, provider: 'openai', model: 'deepseek-reasoner' }), { thinking: { type: 'disabled' } });
+  const bodies = [];
+  const result = await requestApi({ ...defaults, provider: 'openai', model: 'gpt-4o', apiKey: 'secret' }, task, async (url, options) => {
+    const body = JSON.parse(options.body);
+    bodies.push(body);
+    if (body.reasoning_effort !== undefined) return { ok: false, status: 400 };
+    return { ok: true, json: async () => ({ choices: [{ message: { content: '<think>reasoning</think>\n' + JSON.stringify(valid) } }] }) };
+  });
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[0].reasoning_effort, 'none');
+  assert.equal(Object.hasOwn(bodies[1], 'reasoning_effort'), false);
+  assert.deepEqual(result, valid.groups);
+});
+test('findMatchingGroup and regroup task validate same-domain matching and tabIds', () => {
+  const mixedTabs = [
+    { id: 1, url: 'https://github.com/a', groupId: 10 },
+    { id: 2, url: 'https://docs.example.com/a', groupId: 10 },
+    { id: 3, url: 'https://github.com/b', groupId: 20 },
+    { id: 4, url: 'https://github.com/c', groupId: -1 },
+  ];
+  // Group 20 has 1 match out of 1 tab (tighter match than group 10's 1 out of 2).
+  assert.equal(findMatchingGroup(mixedTabs, 'github.com'), 20);
+  assert.equal(findMatchingGroup(mixedTabs, 'unknown.com'), null);
+  const regroupTask = makeRegroupTask({ title: 'GitHub', domain: 'github.com', tabs: [
+    { id: 3, url: 'https://github.com/b', title: 'Repo A' },
+    { id: 4, url: 'https://github.com/c', title: 'Repo B' },
+  ] });
+  assert.ok(taskPrompt(regroupTask).includes('Group data: '));
+  const split = { groups: [
+    { title: 'Project A', summary: 'Repo A work', color: 'blue', tabIds: [3] },
+    { title: 'Project B', summary: 'Repo B work', color: 'green', tabIds: [4] },
+  ] };
+  assert.equal(parseTask(split, regroupTask).length, 2);
+  assert.throws(() => parseTask({ groups: [{ title: 'Only A', summary: 'Missing B', color: 'blue', tabIds: [3] }] }, regroupTask));
+  assert.throws(() => parseTask({ groups: [{ title: 'Dup', summary: 'Dup', color: 'blue', tabIds: [3, 3] }] }, regroupTask));
+  assert.throws(() => parseTask({ groups: [{ title: 'Unknown', summary: 'Bad', color: 'blue', tabIds: [3, 999] }] }, regroupTask));
 });

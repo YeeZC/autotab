@@ -1,5 +1,5 @@
 import { t, language, localizeDocument } from './i18n.js';
-import { normalizeSettings, eligible, domainGroups } from './core.js';
+import { normalizeSettings, eligible, domainGroups, findMatchingGroup } from './core.js';
 import { icon, mountIcons, animateIn, setStatus } from './ui.js';
 localizeDocument();
 mountIcons();
@@ -7,8 +7,18 @@ const button = document.querySelector('#group');
 const ungroupButton = document.querySelector('#ungroup');
 const status = document.querySelector('#status');
 const currentWindow = await chrome.windows.getCurrent();
+const badgeTones = ['sage', 'moss', 'slate', 'amber', 'clay', 'plum'];
 let busy = false;
 let available = 0;
+function domainTone(domain) {
+  let hash = 0;
+  for (let i = 0; i < domain.length; i++) hash = (hash * 31 + domain.charCodeAt(i)) >>> 0;
+  return badgeTones[hash % badgeTones.length];
+}
+function domainInitial(domain) {
+  const clean = domain.replace(/^www\./, '');
+  return (clean[0] || '?').toUpperCase();
+}
 function setBusy(value) {
   busy = value;
   button.disabled = busy || available === 0;
@@ -36,17 +46,34 @@ async function refreshTabs() {
   for (const group of groups) {
     const row = document.createElement('div');
     row.className = 'domain-row';
-    const glyph = document.createElement('span');
-    glyph.className = 'domain-icon'; glyph.innerHTML = icon('tabs');
+    const badge = document.createElement('span');
+    badge.className = 'domain-badge';
+    badge.dataset.tone = domainTone(group.domain);
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = domainInitial(group.domain);
+    const meta = document.createElement('span');
+    meta.className = 'domain-meta';
     const name = document.createElement('span');
-    name.className = 'domain-name'; name.textContent = group.domain; name.title = group.domain;
+    name.className = 'domain-name';
+    name.textContent = group.domain;
+    name.title = group.domain;
+    meta.append(name);
+    if (findMatchingGroup(tabs, group.domain) !== null) {
+      const pill = document.createElement('span');
+      pill.className = 'join-pill';
+      pill.textContent = t('joinsGroup');
+      meta.append(pill);
+    }
     const count = document.createElement('span');
     count.className = 'domain-tabs';
-    const ticks = document.createElement('span'); ticks.className = 'tab-ticks'; ticks.setAttribute('aria-hidden', 'true');
+    const ticks = document.createElement('span');
+    ticks.className = 'tab-ticks';
+    ticks.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < Math.min(group.tabs.length, 5); i++) ticks.append(document.createElement('i'));
     count.append(ticks, String(group.tabs.length));
     count.setAttribute('aria-label', t('tabsCount', { count: group.tabs.length }));
-    row.append(glyph, name, count); list.append(row);
+    row.append(badge, meta, count);
+    list.append(row);
   }
   setBusy(busy);
 }
