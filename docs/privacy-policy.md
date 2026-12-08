@@ -1,14 +1,14 @@
 # AutoTab Privacy Policy
 
-Effective date: November 20, 2026
+Effective date: December 8, 2026
 
-AutoTab is a Chrome extension with one purpose: organizing browser tabs into meaningful groups. This policy describes version 0.3.1. English and Chinese versions are provided below.
+AutoTab is a Chrome extension with one purpose: organizing browser tabs into meaningful groups. This policy describes version 0.4.0. English and Chinese versions are provided below.
 
 ## Information processed
 
-AutoTab reads tab titles, URLs, tab and window identifiers, pinned status and existing group membership to organize tabs and avoid moving protected or changed tabs. Full URLs are used locally to determine root domains and check whether a tab has navigated; full URLs, URL paths, query parameters, fragments and Chrome tab identifiers are not included in model requests.
+AutoTab reads tab titles, URLs, tab and window identifiers, pinned status and existing group membership to organize tabs and avoid moving protected or changed tabs. Full URLs are used locally to determine root domains and check whether a tab has navigated; full URLs, URL paths, query parameters, and fragments are not included in model requests. Regrouping requests include Chrome tab identifiers to associate results with tabs.
 
-For group naming, AutoTab sends the configured model service each group's root domain, number of tabs, a temporary group identifier and up to three sample titles, each limited to 100 characters. For relationship analysis, it sends group names, root domains, topic summaries and temporary group identifiers. Your grouping preferences and configured model ID are included in requests. Titles and your preferences may contain personal or sensitive information even though page bodies are not read.
+For group naming, AutoTab sends the configured model service each group's root domain, number of tabs, a temporary group identifier and up to three sample titles, each limited to 100 characters. For relationship analysis, it sends group names, root domains, topic summaries and temporary group identifiers. When new tabs join an existing same-domain group, regrouping sends that group’s title and each eligible member’s Chrome tab identifier, root domain and title (up to 100 characters). The model may rename or split that group. Your grouping preferences and configured model ID are included in requests. Titles and your preferences may contain personal or sensitive information even though page bodies are not read.
 
 AutoTab stores the model API base URL, model ID, API key, grouping preferences, schedule settings and latest operation status in Chrome's local extension storage. Operation status can contain counts, timestamps and error messages. Settings are not stored using Chrome sync storage. API keys are not stored in an encrypted vault implemented by the extension.
 
@@ -22,7 +22,7 @@ Remote API endpoints must use HTTPS. HTTP is allowed only for services addressed
 
 ## Data not collected for other purposes
 
-AutoTab has no advertising, analytics, tracking pixels, developer-operated telemetry or sale of user data. The developer does not receive your API key or tab metadata through an AutoTab backend. AutoTab does not read page bodies, cookies, form inputs or Chrome's historical browsing database. Incognito tabs, pinned tabs, non-HTTP(S) pages and tabs already in groups are excluded from automatic organization. “Ungroup all” changes existing groups in regular windows without making model requests.
+AutoTab has no advertising, analytics, tracking pixels, developer-operated telemetry or sale of user data. The developer does not receive your API key or tab metadata through an AutoTab backend. AutoTab does not read page bodies, cookies, form inputs or Chrome's historical browsing database. Incognito tabs, pinned tabs and non-HTTP(S) pages are excluded from organization. Existing groups may be reorganized when receiving new tabs from a matching domain; other existing groups are left unchanged. “Ungroup all” changes existing groups in regular windows without making model requests.
 
 ## Storage, retention and control
 
@@ -44,15 +44,15 @@ For privacy questions or deletion requests relating to data held by the develope
 
 # AutoTab 隐私政策
 
-生效日期：2026 年 11 月 20 日
+生效日期：2026 年 12 月 8 日
 
-AutoTab 是一款用于整理浏览器标签页的 Chrome 扩展。本政策描述 0.3.1 版本的数据处理方式。
+AutoTab 是一款用于整理浏览器标签页的 Chrome 扩展。本政策描述 0.4.0 版本的数据处理方式。
 
 ## 处理哪些信息
 
-扩展在本机读取标签标题、完整网址、标签与窗口标识、固定状态和已有分组，用于按根域名归类、保护固定标签，以及检查执行期间标签是否跳转。完整网址仅在本机使用，不会把完整网址、路径、查询参数、片段或 Chrome 标签标识发送给模型。
+扩展在本机读取标签标题、完整网址、标签与窗口标识、固定状态和已有分组，用于按根域名归类、保护固定标签，以及检查执行期间标签是否跳转。完整网址仅在本机使用，不会把完整网址、路径、查询参数或片段发送给模型。重新整理请求包含 Chrome 标签标识，用于将结果对应到标签。
 
-命名阶段发送每组的根域名、标签数量、临时分组标识，以及最多三个标题样本，每个最多 100 字符。关联分析阶段发送组名、根域名、主题摘要与临时分组标识。请求还包含你填写的分组偏好和模型 ID。标题及偏好仍可能包含个人或敏感信息，尽管扩展不读取网页正文。
+命名阶段发送每组的根域名、标签数量、临时分组标识，以及最多三个标题样本，每个最多 100 字符。关联分析阶段发送组名、根域名、主题摘要与临时分组标识。同域名新标签并入已有组后，重新整理请求会发送该组名称，以及每个符合条件成员的 Chrome 标签标识、根域名和标题（最多 100 字符）。模型可重命名或拆分该组。请求还包含你填写的分组偏好和模型 ID。标题及偏好仍可能包含个人或敏感信息，尽管扩展不读取网页正文。
 
 API 地址、模型 ID、API Key、分组偏好、定时配置和最近一次操作状态保存在 Chrome 本地扩展存储中，不使用 Chrome 同步存储。状态可能包含计数、时间戳及错误信息。扩展未为密钥实现独立的加密保险库。
 
@@ -66,7 +66,7 @@ API 地址、模型 ID、API Key、分组偏好、定时配置和最近一次操
 
 ## 不用于其他目的
 
-扩展没有广告、分析统计、跟踪像素、开发者遥测或用户数据交易。开发者不会通过 AutoTab 后端接收标签信息或 API Key。扩展不读取网页正文、Cookie、表单内容或 Chrome 历史浏览数据库。自动整理跳过隐身、固定、非 HTTP(S) 标签和已有分组。“取消所有分组”仅处理普通窗口的分组，不请求模型。
+扩展没有广告、分析统计、跟踪像素、开发者遥测或用户数据交易。开发者不会通过 AutoTab 后端接收标签信息或 API Key。扩展不读取网页正文、Cookie、表单内容或 Chrome 历史浏览数据库。自动整理跳过隐身、固定和非 HTTP(S) 标签。已有组接收同域名新标签后可能被重新整理，其他已有组保持不变。“取消所有分组”仅处理普通窗口的分组，不请求模型。
 
 ## 保存期限与控制方式
 

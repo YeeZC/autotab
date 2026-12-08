@@ -17,15 +17,15 @@ AutoTab is a Chrome extension that groups tabs locally by root domain, then uses
 - **Domain first, AI second.** Native Chrome groups appear immediately; lightweight model requests name and relate them.
 - **Bounded requests.** Up to three title samples per domain, small comparison batches, and at most three concurrent requests.
 - **Manual or scheduled.** Organize the current window on demand, or all regular windows at intervals of 30 seconds or more.
-- **Keep control.** Protect pinned tabs and existing groups; ungroup all regular windows without closing tabs.
+- **Keep control.** Protect pinned tabs; update matching existing groups when new tabs arrive; ungroup all regular windows without closing tabs.
 - **Your API.** Custom HTTPS endpoints plus localhost services; no bundled model account or developer proxy.
 - **English and Chinese.** Interface language follows Chrome, with English as the fallback. Built-in prompts are written in English.
 
 ## Install
 
-Chrome Web Store submission is awaiting review as of **November 20, 2026**. GitHub Releases can be installed manually in the meantime.
+Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/alcnplddeobclcjnjjcnlmdmdndejklb), or use a GitHub Release for manual installation. Store updates become available after Google review.
 
-1. Download `autotab-0.3.1.zip` from [Releases](https://github.com/YeeZC/autotab/releases/latest) and extract it.
+1. Download `autotab-0.4.0.zip` from [Releases](https://github.com/YeeZC/autotab/releases/latest) and extract it.
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Select **Load unpacked** and choose the extracted directory containing `manifest.json`.
 4. Open AutoTab's settings, select an API format, enter the base URL, model ID and API key, and save. Approve access to that API origin when Chrome asks.
@@ -46,11 +46,11 @@ The extension is free to install; model API usage is billed under your own provi
 
 ## Privacy and behavior
 
-Naming requests include root domains, tab counts, temporary group IDs, your preferences and up to three sample titles per group. Relationship analysis sends group names, domains and summaries. AutoTab does not read page bodies or send full URLs or Chrome tab IDs to models. Titles and preferences can still contain sensitive information.
+Naming requests include root domains, tab counts, temporary group IDs, your preferences and up to three sample titles per group. Relationship analysis sends group names, domains and summaries. When new same-domain tabs join an existing group, regrouping sends the group title and each eligible member’s tab ID, root domain and title (up to 100 characters). The model may rename or split the updated group. AutoTab does not read page bodies or send full URLs. Titles and preferences can still contain sensitive information.
 
 Requests go directly to the API you configure. Keys and settings stay in Chrome local extension storage, not sync storage; the extension does not implement an encrypted credential vault. Third-party retention and training practices depend on your provider. Read the [full privacy policy](https://yeezc.github.io/autotab/privacy.html).
 
-Already grouped, pinned and incognito tabs are skipped by organization. Model failures preserve completed local groups. Ungrouping does not disable the schedule; switch off automatic organization if you want tabs to remain ungrouped. Chrome may delay alarms during sleep.
+Pinned and incognito tabs are skipped. Existing groups may be reorganized when new same-domain tabs join; other existing groups remain unchanged. Model failures preserve completed local groups. Ungrouping does not disable the schedule; switch off automatic organization if you want tabs to remain ungrouped. Chrome may delay alarms during sleep.
 
 ## Development
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-12-08
+
+- Refresh the popup, settings interface and tab-stack icon.
+- Add new tabs to an existing same-domain group, then let AI rename or split the updated group by topic.
+- Request disabled model thinking where supported, with a fallback for APIs rejecting optional parameters.
+- Update privacy disclosures for regrouping existing tabs.
+- Keep existing API settings, English/Chinese localization and scheduled organization.
+
 ## 0.3.1 — 2026-11-20
 
 First public GitHub release.
