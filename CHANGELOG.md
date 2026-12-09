@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — 2026-12-09
+
+- Open the popup faster by loading independent browser data in parallel.
+- Speed up domain matching when grouping tabs.
+
 ## 0.4.0 — 2026-12-08
 
 - Refresh the popup, settings interface and tab-stack icon.
