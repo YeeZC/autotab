@@ -24,8 +24,13 @@ export function mountIcons(root = document) {
   root.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
 }
 export function animateIn(selector) {
-  if (!globalThis.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  gsap.from(selector, { opacity: 0, y: 7, scale: 0.99, duration: 0.32, stagger: 0.035, ease: 'power2.out', clearProps: 'all' });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll(selector).forEach((el, index) => {
+    el.animate?.(
+      [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 140, delay: index * 18, easing: 'ease-out', fill: 'backwards' },
+    );
+  });
 }
 export function setStatus(element, message, state = '') {
   element.textContent = message;

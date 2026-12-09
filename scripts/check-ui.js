@@ -109,7 +109,6 @@ try {
   assert.equal(await evaluate('document.querySelector("#group-count").textContent'), '1');
   assert.equal(await evaluate('document.querySelector("#pinned-count").textContent'), '1');
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
-  assert.equal(await evaluate('typeof gsap'), 'object');
   assert.equal(await evaluate('document.body.scrollHeight <= 600'), true);
   await screenshot('popup');
   await evaluate('document.querySelector("#ungroup").click()');

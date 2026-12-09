@@ -36,19 +36,41 @@ export function eligible(tab) {
   return Number.isInteger(tab.id) && !tab.pinned && !tab.incognito && tab.groupId === -1 && /^https?:\/\//.test(tab.url || '');
 }
 
-const suffixes = new Set(suffixRules.split('\n'));
+let suffixes;
+function getSuffixes() {
+  if (!suffixes) suffixes = new Set(suffixRules.split('\n'));
+  return suffixes;
+}
+const domainCache = new Map();
 export function rootDomain(value) {
   const host = new URL(value).hostname.toLowerCase().replace(/\.$/, '');
-  if (host.startsWith('[') || /^\d+(\.\d+){3}$/.test(host) || !host.includes('.')) return host;
-  const labels = host.split('.');
-  let suffixLength = 1;
-  for (let i = 0; i < labels.length; i++) {
-    const candidate = labels.slice(i).join('.');
-    if (suffixes.has('!' + candidate)) return labels.slice(- (labels.length - i)).join('.');
-    if (suffixes.has(candidate)) suffixLength = Math.max(suffixLength, labels.length - i);
-    if (i > 0 && suffixes.has('*.' + candidate)) suffixLength = Math.max(suffixLength, labels.length - i + 1);
+  const cached = domainCache.get(host);
+  if (cached !== undefined) return cached;
+  let result;
+  if (host.startsWith('[') || /^\d+(\.\d+){3}$/.test(host) || !host.includes('.')) {
+    result = host;
+  } else {
+    const labels = host.split('.');
+    if (labels.length <= 2) {
+      result = host;
+    } else {
+      const rules = getSuffixes();
+      let suffixLength = 1;
+      for (let i = 0; i < labels.length; i++) {
+        const candidate = labels.slice(i).join('.');
+        if (rules.has('!' + candidate)) {
+          result = labels.slice(-(labels.length - i)).join('.');
+          break;
+        }
+        if (rules.has(candidate)) suffixLength = Math.max(suffixLength, labels.length - i);
+        if (i > 0 && rules.has('*.' + candidate)) suffixLength = Math.max(suffixLength, labels.length - i + 1);
+      }
+      if (result === undefined) result = labels.slice(-Math.min(labels.length, suffixLength + 1)).join('.');
+    }
   }
-  return labels.slice(-Math.min(labels.length, suffixLength + 1)).join('.');
+  if (domainCache.size >= 1000) domainCache.clear();
+  domainCache.set(host, result);
+  return result;
 }
 
 export function domainGroups(tabs) {
@@ -98,21 +120,34 @@ export function makeRegroupTask(group, instructions = '') {
     },
   };
 }
-export function findMatchingGroup(tabs, domain) {
-  const groups = new Map();
+export function buildMatchingGroups(tabs) {
+  const byGroup = new Map();
   for (const tab of tabs) {
     if (tab.incognito || tab.groupId === -1 || !/^https?:\/\//.test(tab.url || '')) continue;
-    const entry = groups.get(tab.groupId) || { groupId: tab.groupId, total: 0, matches: 0 };
+    let entry = byGroup.get(tab.groupId);
+    if (!entry) {
+      entry = { groupId: tab.groupId, total: 0, domains: new Map() };
+      byGroup.set(tab.groupId, entry);
+    }
     entry.total++;
-    if (rootDomain(tab.url) === domain) entry.matches++;
-    groups.set(tab.groupId, entry);
+    const domain = rootDomain(tab.url);
+    entry.domains.set(domain, (entry.domains.get(domain) || 0) + 1);
   }
-  let best = null;
-  for (const entry of groups.values()) {
-    if (entry.matches === 0) continue;
-    if (!best || entry.matches > best.matches || (entry.matches === best.matches && entry.total < best.total)) best = entry;
+  const best = new Map();
+  for (const entry of byGroup.values()) {
+    for (const [domain, matches] of entry.domains) {
+      const current = best.get(domain);
+      if (!current || matches > current.matches || (matches === current.matches && entry.total < current.total)) {
+        best.set(domain, { groupId: entry.groupId, matches, total: entry.total });
+      }
+    }
   }
-  return best ? best.groupId : null;
+  const result = new Map();
+  for (const [domain, entry] of best) result.set(domain, entry.groupId);
+  return result;
+}
+export function findMatchingGroup(tabs, domain) {
+  return buildMatchingGroups(tabs).get(domain) ?? null;
 }
 export function sampleTitles(tabs) {
   const positions = [...new Set([0, Math.floor(tabs.length / 2), tabs.length - 1])];
